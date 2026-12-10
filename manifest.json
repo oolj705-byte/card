@@ -1,0 +1,12 @@
+{
+    "display_name": "导演写卡台 (Card Director)",
+    "loading_order": 50,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "CardDirector",
+    "version": "1.0.0",
+    "homePage": "",
+    "auto_update": true
+}
