@@ -270,15 +270,34 @@ export function normalizeImportedCard(raw) {
         depth: e.extensions?.depth ?? e.depth ?? 4,
         enabled: e.enabled !== false && !e.disable,
     }));
+    // 将旧卡卡面中的人设/性格/场景自动迁入世界书蓝灯条目，保持纯世界书架构
+    const legacyFields = [
+        ['原卡面-角色人设', d.description || raw.description || ''],
+        ['原卡面-性格摘要', d.personality || raw.personality || ''],
+        ['原卡面-背景场景', d.scenario || raw.scenario || ''],
+    ];
+    for (const [title, content] of legacyFields) {
+        if (String(content).trim()) {
+            lorebook.unshift({
+                id: `lore_legacy_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                title,
+                keys: ['{{char}}'],
+                content: String(content).trim(),
+                constant: true,
+                depth: 4,
+                enabled: true,
+            });
+        }
+    }
     return {
         name: d.name || raw.name || '未命名角色',
-        description: d.description || raw.description || '',
-        personality: d.personality || raw.personality || '',
-        scenario: d.scenario || raw.scenario || '',
+        description: '',
+        personality: '',
+        scenario: '',
         first_mes: d.first_mes || raw.first_mes || '',
-        mes_example: d.mes_example || raw.mes_example || '',
-        system_prompt: d.system_prompt || '',
-        post_history_instructions: d.post_history_instructions || '',
+        mes_example: '',
+        system_prompt: '',
+        post_history_instructions: '',
         creator_notes: d.creator_notes || '',
         alternate_greetings: Array.isArray(d.alternate_greetings) ? d.alternate_greetings : [],
         tags: Array.isArray(d.tags) ? d.tags.join(', ') : String(d.tags || ''),

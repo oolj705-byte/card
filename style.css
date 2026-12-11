@@ -7,6 +7,39 @@
     gap: 6px;
 }
 
+/* 聊天框上方快捷启用条（紧贴 #send_form 上方，手机单手即点） */
+#cd-chat-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 4px 8px;
+    width: 100%;
+    box-sizing: border-box;
+    pointer-events: auto;
+}
+
+#cd-chat-top-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(99, 102, 241, 0.55);
+    background: linear-gradient(135deg, rgba(30, 27, 75, 0.92), rgba(15, 23, 42, 0.92));
+    color: #e0e7ff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    -webkit-tap-highlight-color: transparent;
+}
+
+#cd-chat-top-btn:active {
+    transform: scale(0.96);
+}
+
 #cd-overlay {
     position: fixed;
     inset: 0;

@@ -39,7 +39,7 @@ function createEmptyCard(name = '新角色卡') {
             {
                 id: 'welcome',
                 role: 'ai',
-                displayText: '欢迎来到【导演写卡台】！\n\n我直接复用你 TauriTavern 当前选中的 API 与预设。\n你可以直接告诉我角色脑洞，或点下方快捷技能（如「角色基础+三面性」「拆世界书」「好感/状态栏+正则」），我写完后点按钮即可一键入卡、实时预览并直接保存到酒馆角色列表。',
+                displayText: '欢迎来到【导演写卡台 · 纯世界书版】！\n\n我直接复用你 TauriTavern 当前选中的 API 与预设。\n所有角色档案、三面性、性格、世界观、NPC 和状态栏规则都会自动写入【世界书】（卡面保持留空），开场白独立管理。点下方快捷技能或直接输入要求即可开始！',
                 raw: '',
                 patches: [],
             },
@@ -298,7 +298,7 @@ function renderChatPanel() {
 
         const fallbackBtn = (!m.pending && m.raw && !(m.patches || []).length && m.id !== 'welcome')
             ? `<div class="cd-row" style="margin-top:8px;">
-                <button class="cd-btn cd-btn-sm" data-manual-to="${mi}:description">存入人设</button>
+                <button class="cd-btn cd-btn-sm" data-manual-to="${mi}:lore">存入世界书(蓝灯)</button>
                 <button class="cd-btn cd-btn-sm" data-manual-to="${mi}:first_mes">存入开场白</button>
                </div>`
             : '';
@@ -328,9 +328,7 @@ function renderCardPanel() {
     const el = document.getElementById('cd-panel-card');
     if (!el) return;
 
-    const totalTok = estimateTokens(
-        [card.description, card.personality, card.scenario, card.first_mes, card.system_prompt].join('\n')
-    );
+    const greetTok = estimateTokens(card.first_mes);
 
     const altHtml = (card.alternate_greetings || []).map((g, i) => `
         <div class="cd-card" style="padding:10px;background:#0f172a;">
@@ -345,8 +343,8 @@ function renderCardPanel() {
     el.innerHTML = `
         <div class="cd-card">
             <div class="cd-card-title">
-                <span>基础信息</span>
-                <span class="cd-badge">估算 ~${totalTok} Tokens</span>
+                <span>角色标识与封面（纯世界书模式，卡面留空）</span>
+                <span class="cd-badge">开场白 ~${greetTok} Tok</span>
             </div>
             <div class="cd-row">
                 ${card.avatarDataUrl ? `<img src="${card.avatarDataUrl}" style="width:56px;height:76px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,0.2);">` : ''}
@@ -360,20 +358,11 @@ function renderCardPanel() {
             <label class="cd-label">角色名称
                 <input type="text" data-card-field="name" value="${esc(card.name)}">
             </label>
-            <label class="cd-label">人设详情 (Description)
-                <textarea class="cd-input" style="min-height:140px;" data-card-field="description">${esc(card.description)}</textarea>
-            </label>
-            <label class="cd-label">性格摘要 (Personality)
-                <textarea class="cd-input" style="min-height:70px;" data-card-field="personality">${esc(card.personality)}</textarea>
-            </label>
-            <label class="cd-label">背景场景 (Scenario)
-                <textarea class="cd-input" style="min-height:70px;" data-card-field="scenario">${esc(card.scenario)}</textarea>
-            </label>
-            <label class="cd-label">首条开场白 (First Message)
-                <textarea class="cd-input" style="min-height:130px;" data-card-field="first_mes">${esc(card.first_mes)}</textarea>
-            </label>
             <label class="cd-label">标签 (逗号分隔)
                 <input type="text" data-card-field="tags" value="${esc(card.tags)}">
+            </label>
+            <label class="cd-label">首条开场白 (First Message)
+                <textarea class="cd-input" style="min-height:160px;" data-card-field="first_mes">${esc(card.first_mes)}</textarea>
             </label>
         </div>
         <div class="cd-card">
@@ -417,12 +406,14 @@ function renderLorePanel() {
         </div>
     `).join('');
 
+    const totalLoreTok = (card.lorebook || []).reduce((acc, item) => acc + estimateTokens(item.content), 0);
+
     el.innerHTML = `
         <div class="cd-row" style="justify-content:space-between;">
-            <span style="font-size:13px;color:#94a3b8;">共 ${(card.lorebook || []).length} 条世界书</span>
+            <span style="font-size:13px;color:#94a3b8;">共 ${(card.lorebook || []).length} 条世界书 · ~${totalLoreTok} Tokens</span>
             <button class="cd-btn cd-btn-primary cd-btn-sm" id="cd-add-lore">+ 手动新增条目</button>
         </div>
-        ${listHtml || '<div class="cd-card" style="color:#64748b;font-size:13px;">暂无世界书条目。可以在「导演」页点【🌍 拆世界书】让 AI 批量生成并一键入卡。</div>'}
+        ${listHtml || '<div class="cd-card" style="color:#64748b;font-size:13px;">暂无世界书条目。在「导演」页输入角色或世界观要求，AI 写出的所有设定都会一键写入这里。</div>'}
     `;
 }
 
@@ -491,7 +482,7 @@ function renderExportPanel() {
         <div class="cd-card">
             <div class="cd-card-title"><span>🚀 一键入库 TauriTavern</span></div>
             <div style="font-size:12px;color:#94a3b8;line-height:1.5;">
-                将当前角色的人设、多开场白、世界书(${(card.lorebook || []).length}条)与状态栏正则(${(card.regex_scripts || []).length}条)直接写入酒馆角色列表，无需手动导入导出。
+                采用纯世界书架构（卡面留空），将角色名、封面、开场白、全部世界书(${(card.lorebook || []).length}条)与状态栏正则(${(card.regex_scripts || []).length}条)直接写入酒馆角色列表。
             </div>
             <button class="cd-btn cd-btn-success" id="cd-direct-import">✨ 直接保存到酒馆角色列表</button>
             <div class="cd-row">
@@ -594,8 +585,8 @@ function ensureOverlay() {
         </div>
         <div class="cd-tabbar">
             <button class="cd-tab cd-active" data-tab="chat"><span class="cd-tab-ico">💬</span><span>导演</span></button>
-            <button class="cd-tab" data-tab="card"><span class="cd-tab-ico">🪪</span><span>卡面</span></button>
             <button class="cd-tab" data-tab="lore"><span class="cd-tab-ico">📚</span><span>世界书</span></button>
+            <button class="cd-tab" data-tab="card"><span class="cd-tab-ico">🎬</span><span>开场白</span></button>
             <button class="cd-tab" data-tab="status"><span class="cd-tab-ico">📊</span><span>状态栏</span></button>
             <button class="cd-tab" data-tab="export"><span class="cd-tab-ico">🚀</span><span>入库</span></button>
         </div>
@@ -659,9 +650,23 @@ function bindOverlayEvents(root) {
             const [mi, field] = btn.dataset.manualTo.split(':');
             const raw = card.chat[Number(mi)]?.raw || '';
             if (raw) {
-                card[field] = raw;
-                saveState();
-                toast(`已将整条回复存入 ${field}`, 'success');
+                if (field === 'lore') {
+                    card.lorebook.push({
+                        id: `lore_${Date.now()}`,
+                        title: `AI设定条目 #${card.lorebook.length + 1}`,
+                        keys: ['{{char}}'],
+                        content: raw,
+                        constant: true,
+                        depth: 4,
+                        enabled: true,
+                    });
+                    saveState();
+                    toast('已将整条回复存入世界书（蓝灯常驻）', 'success');
+                } else {
+                    card[field] = raw;
+                    saveState();
+                    toast('已将整条回复存入首条开场白', 'success');
+                }
                 renderAll();
             }
             return;
@@ -925,7 +930,21 @@ function openWorkbench() {
 }
 
 function mountLauncher() {
-    // 1. 挂载到酒馆扩展菜单 (#extensionsMenu，手机端最常用魔棒菜单)
+    // 1. 最优先：直接挂载到聊天输入框正上方（#form_sheld 中 #send_form 之前），聊天页单手即点
+    const sendForm = document.getElementById('send_form');
+    if (sendForm && sendForm.parentElement && !document.getElementById('cd-chat-top-bar')) {
+        const bar = document.createElement('div');
+        bar.id = 'cd-chat-top-bar';
+        bar.innerHTML = `<button type="button" id="cd-chat-top-btn">🎬 导演写卡台</button>`;
+        bar.querySelector('#cd-chat-top-btn')?.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openWorkbench();
+        });
+        sendForm.parentElement.insertBefore(bar, sendForm);
+    }
+
+    // 2. 备用入口：挂载到酒馆扩展菜单 (#extensionsMenu)
     const extMenu = document.getElementById('extensionsMenu');
     if (extMenu && !document.getElementById('cd-launch-btn')) {
         const item = document.createElement('div');
@@ -936,7 +955,7 @@ function mountLauncher() {
         extMenu.appendChild(item);
     }
 
-    // 2. 同时在扩展设置面板 (#extensions_settings2) 放一个显眼入口，确保任何主题下都能点开
+    // 3. 备用入口：扩展设置面板 (#extensions_settings2)
     const extSettings = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
     if (extSettings && !document.getElementById('cd-settings-entry')) {
         const box = document.createElement('div');
@@ -956,12 +975,19 @@ function mountLauncher() {
     }
 }
 
-// 兼容 SillyTavern & TauriTavern 的启动时机
+// 兼容 SillyTavern & TauriTavern 的启动时机，并监听 DOM 变化确保聊天框上方按钮常驻
 function init() {
     mountLauncher();
-    // 监听 DOM 晚加载（部分移动端界面延迟渲染菜单）
-    setTimeout(mountLauncher, 1500);
-    setTimeout(mountLauncher, 4000);
+    setTimeout(mountLauncher, 1000);
+    setTimeout(mountLauncher, 3000);
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+        const observer = new MutationObserver(() => {
+            if (!document.getElementById('cd-chat-top-bar') && document.getElementById('send_form')) {
+                mountLauncher();
+            }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+    }
 }
 
 if (typeof jQuery !== 'undefined') {
