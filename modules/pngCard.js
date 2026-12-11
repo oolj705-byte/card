@@ -337,3 +337,130 @@ export async function importCardDirectlyToTavern(card, avatarDataUrl) {
     }
     return await resp.json().catch(() => ({ ok: true }));
 }
+
+/**
+ * 读取酒馆中某个独立世界书（用于读取旧卡已绑定的世界书）
+ */
+export async function fetchWorldInfoByName(worldName) {
+    if (!worldName) return [];
+    const ctx = window.SillyTavern?.getContext?.();
+    const headers = typeof ctx?.getRequestHeaders === 'function'
+        ? ctx.getRequestHeaders()
+        : { 'Content-Type': 'application/json' };
+    try {
+        const resp = await fetch('/api/worldinfo/get', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ name: worldName }),
+        });
+        if (!resp.ok) return [];
+        const json = await resp.json();
+        const rawEntries = json?.entries ? Object.values(json.entries) : [];
+        return rawEntries.map((e, i) => ({
+            id: `lore_wi_${Date.now()}_${i}`,
+            title: e.comment || e.name || `条目 ${i + 1}`,
+            keys: Array.isArray(e.key) ? e.key : (Array.isArray(e.keys) ? e.keys : []),
+            content: e.content || '',
+            constant: !!e.constant,
+            depth: e.depth ?? 4,
+            enabled: !e.disable,
+        }));
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * 原地覆盖更新酒馆中已有的旧角色卡（同步更新开场白、多开场白、正则以及绑定的世界书）
+ */
+export async function updateExistingCharacterInTavern(card, targetAvatar, targetWorldName = '') {
+    if (!targetAvatar) throw new Error('未指定要覆盖的原角色文件 (avatar)');
+    const ctx = window.SillyTavern?.getContext?.();
+    const headers = typeof ctx?.getRequestHeaders === 'function'
+        ? ctx.getRequestHeaders()
+        : { 'Content-Type': 'application/json' };
+
+    const v2 = buildCharaV2Json(card);
+    const worldName = targetWorldName || `${card.name || '角色'}的世界书`;
+
+    // 1. 同步写入/更新该角色绑定的独立世界书文件（确保酒馆聊天立刻生效）
+    const wiEntries = {};
+    (card.lorebook || []).forEach((item, idx) => {
+        wiEntries[String(idx)] = {
+            uid: idx,
+            key: Array.isArray(item.keys) ? item.keys : [],
+            keysecondary: [],
+            comment: item.title || `条目 ${idx + 1}`,
+            content: item.content || '',
+            constant: !!item.constant,
+            vectorized: false,
+            selective: !item.constant,
+            selectiveLogic: 0,
+            addMemo: true,
+            order: item.order ?? (100 - idx),
+            position: item.stPosition ?? 4,
+            disable: item.enabled === false,
+            excludeRecursion: false,
+            preventRecursion: false,
+            delayUntilRecursion: false,
+            probability: 100,
+            useProbability: true,
+            depth: Number.isFinite(Number(item.depth)) ? Number(item.depth) : 4,
+            role: item.role ?? 0,
+            group: '',
+        };
+    });
+
+    const wiResp = await fetch('/api/worldinfo/edit', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+            name: worldName,
+            data: { entries: wiEntries },
+        }),
+    });
+    if (!wiResp.ok) {
+        const errT = await wiResp.text().catch(() => wiResp.statusText);
+        throw new Error(`更新绑定世界书失败 (${wiResp.status}): ${errT}`);
+    }
+
+    // 2. 使用 merge-attributes 原地更新原角色卡（不新建副本）
+    const mergePayload = {
+        avatar: targetAvatar,
+        name: v2.data.name,
+        description: '',
+        personality: '',
+        scenario: '',
+        first_mes: v2.data.first_mes,
+        tags: v2.data.tags,
+        data: {
+            name: v2.data.name,
+            description: '',
+            personality: '',
+            scenario: '',
+            first_mes: v2.data.first_mes,
+            alternate_greetings: v2.data.alternate_greetings,
+            tags: v2.data.tags,
+            character_book: v2.data.character_book,
+            extensions: {
+                world: worldName,
+                regex_scripts: v2.data.extensions.regex_scripts,
+            },
+        },
+    };
+
+    const resp = await fetch('/api/characters/merge-attributes', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(mergePayload),
+    });
+    if (!resp.ok) {
+        const errText = await resp.text().catch(() => resp.statusText);
+        throw new Error(`覆盖更新角色卡失败 (${resp.status}): ${errText}`);
+    }
+
+    if (typeof ctx?.getCharacters === 'function') {
+        await ctx.getCharacters();
+    }
+    return { ok: true, worldName, targetAvatar };
+}

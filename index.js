@@ -6,6 +6,8 @@ import {
     buildCharaV2Json,
     normalizeImportedCard,
     importCardDirectlyToTavern,
+    fetchWorldInfoByName,
+    updateExistingCharacterInTavern,
 } from './modules/pngCard.js';
 import {
     STATUS_THEMES,
@@ -505,6 +507,11 @@ function renderExportPanel() {
     const el = document.getElementById('cd-panel-export');
     if (!el) return;
 
+    const ctx = window.SillyTavern?.getContext?.();
+    const activeCh = ctx?.characters?.[ctx?.characterId] || null;
+    const targetAvatar = card.linkedAvatar || activeCh?.avatar || '';
+    const targetName = card.linkedName || activeCh?.name || '';
+
     const draftOpts = state.cards.map(c =>
         `<option value="${c.id}" ${c.id === card.id ? 'selected' : ''}>${esc(c.name || '未命名')} (${(c.lorebook || []).length}条世界书)</option>`
     ).join('');
@@ -513,11 +520,16 @@ function renderExportPanel() {
         <div class="cd-card">
             <div class="cd-card-title"><span>🚀 一键入库 TauriTavern</span></div>
             <div style="font-size:12px;color:#94a3b8;line-height:1.5;">
-                采用纯世界书架构（卡面留空），将角色名、封面、开场白、全部世界书(${(card.lorebook || []).length}条)与状态栏正则(${(card.regex_scripts || []).length}条)直接写入酒馆角色列表。
+                采用纯世界书架构（卡面留空），当前含 ${(card.lorebook || []).length} 条世界书与 ${(card.regex_scripts || []).length} 条正则。
             </div>
-            <button class="cd-btn cd-btn-success" id="cd-direct-import">✨ 直接保存到酒馆角色列表</button>
+            ${targetAvatar ? `
+            <button class="cd-btn cd-btn-primary" id="cd-overwrite-existing">
+                🔄 覆盖更新原旧卡（${esc(targetName || targetAvatar)}）
+            </button>` : `
+            <div style="font-size:12px;color:#64748b;">提示：先在酒馆点开某张旧卡（或点下方“读取当前聊天角色”），即可出现「覆盖更新原旧卡」按钮。</div>`}
+            <button class="cd-btn cd-btn-success" id="cd-direct-import">✨ 新建为一张新角色卡</button>
             <div class="cd-row">
-                <button class="cd-btn cd-btn-primary" style="flex:1;" id="cd-export-png">下载 V2 PNG 卡</button>
+                <button class="cd-btn" style="flex:1;" id="cd-export-png">下载 V2 PNG 卡</button>
                 <button class="cd-btn" style="flex:1;" id="cd-export-json">导出 JSON</button>
             </div>
         </div>
@@ -809,19 +821,45 @@ function bindOverlayEvents(root) {
             handleSendMessage(`状态栏正则测试失败，报错：${val.errors.join('；')}。\n当前示例文本：\n${card.statusSample}\n请重新输出一个键名与示例完全一致的 <cd_status_bundle> JSON。`);
             return;
         }
+        if (btn.id === 'cd-overwrite-existing') {
+            const ctx = window.SillyTavern?.getContext?.();
+            const activeCh = ctx?.characters?.[ctx?.characterId] || null;
+            const targetAvatar = card.linkedAvatar || activeCh?.avatar || '';
+            const targetWorld = card.linkedWorld || activeCh?.data?.extensions?.world || '';
+            if (!targetAvatar) {
+                toast('未找到可覆盖的原角色卡，请先打开一张旧卡', 'warning');
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = '⏳ 正在覆盖原旧卡与世界书...';
+            try {
+                const res = await updateExistingCharacterInTavern(card, targetAvatar, targetWorld);
+                card.linkedAvatar = targetAvatar;
+                card.linkedName = card.name || activeCh?.name || '';
+                card.linkedWorld = res.worldName;
+                saveState();
+                toast(`🎉 已原地覆盖更新「${card.linkedName}」及其绑定世界书「${res.worldName}」！`, 'success');
+            } catch (err) {
+                toast(`覆盖更新失败: ${err.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                renderExportPanel();
+            }
+            return;
+        }
         if (btn.id === 'cd-direct-import') {
             btn.disabled = true;
-            btn.textContent = '⏳ 正在写入酒馆...';
+            btn.textContent = '⏳ 正在新建角色卡...';
             try {
                 await importCardDirectlyToTavern(card, card.avatarDataUrl);
-                toast(`🎉 角色卡「${card.name}」已直接保存到酒馆角色列表！`, 'success');
+                toast(`🎉 已在酒馆中新建角色卡「${card.name}」！`, 'success');
             } catch (err) {
-                toast(`直存失败(${err.message})，已自动转为下载 PNG`, 'warning');
+                toast(`新建失败(${err.message})，已自动转为下载 PNG`, 'warning');
                 const blob = await encodeCardToPngBlob(card, card.avatarDataUrl);
                 downloadBlob(blob, `${card.name || 'card'}.png`);
             } finally {
                 btn.disabled = false;
-                btn.textContent = '✨ 直接保存到酒馆角色列表';
+                btn.textContent = '✨ 新建为一张新角色卡';
             }
             return;
         }
@@ -854,12 +892,28 @@ function bindOverlayEvents(root) {
                 return;
             }
             const imported = normalizeImportedCard(ch);
-            const nc = { ...createEmptyCard(imported.name), ...imported };
+            const worldName = ch.data?.extensions?.world || '';
+            if (worldName) {
+                const externalEntries = await fetchWorldInfoByName(worldName);
+                if (externalEntries.length) {
+                    const existTitles = new Set(imported.lorebook.map(e => e.title));
+                    externalEntries.forEach(e => {
+                        if (!existTitles.has(e.title)) imported.lorebook.push(e);
+                    });
+                }
+            }
+            const nc = {
+                ...createEmptyCard(imported.name),
+                ...imported,
+                linkedAvatar: ch.avatar || '',
+                linkedName: ch.name || imported.name,
+                linkedWorld: worldName,
+            };
             state.cards.unshift(nc);
             state.activeCardId = nc.id;
             saveState();
             renderAll();
-            toast(`已读取当前角色「${imported.name}」到工作台`, 'success');
+            toast(`已读取「${imported.name}」（共 ${nc.lorebook.length} 条世界书），改完可点「覆盖更新原旧卡」`, 'success');
             return;
         }
         if (btn.id === 'cd-clear-chat') {
