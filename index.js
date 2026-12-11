@@ -210,6 +210,32 @@ function applyPatch(patch) {
     renderAll();
 }
 
+function captureCardCheckpoint(card) {
+    return JSON.parse(JSON.stringify({
+        name: card.name || '',
+        tags: card.tags || '',
+        first_mes: card.first_mes || '',
+        alternate_greetings: card.alternate_greetings || [],
+        lorebook: card.lorebook || [],
+        regex_scripts: card.regex_scripts || [],
+        statusConfig: card.statusConfig || null,
+        statusSample: card.statusSample || '',
+    }));
+}
+
+function restoreCardCheckpoint(card, snap) {
+    if (!snap) return;
+    const copy = JSON.parse(JSON.stringify(snap));
+    card.name = copy.name;
+    card.tags = copy.tags;
+    card.first_mes = copy.first_mes;
+    card.alternate_greetings = copy.alternate_greetings || [];
+    card.lorebook = copy.lorebook || [];
+    card.regex_scripts = copy.regex_scripts || [];
+    card.statusConfig = copy.statusConfig || null;
+    card.statusSample = copy.statusSample || '';
+}
+
 async function handleSendMessage(customText = null) {
     if (isGenerating) return;
     const card = getCard();
@@ -224,6 +250,8 @@ async function handleSendMessage(customText = null) {
         displayText: userMsg,
         raw: userMsg,
         patches: [],
+        skillId: activeSkillId,
+        snapshot: captureCardCheckpoint(card),
     });
     isGenerating = true;
     saveState();
@@ -277,7 +305,10 @@ function renderChatPanel() {
 
     list.innerHTML = card.chat.map((m, mi) => {
         if (m.role === 'user') {
-            return `<div class="cd-msg cd-msg-user">${esc(m.displayText)}</div>`;
+            return `<div class="cd-msg-user-wrap">
+                <div class="cd-msg cd-msg-user">${esc(m.displayText)}</div>
+                <button type="button" class="cd-revert-btn" data-revert-to="${mi}">↩ 撤销到此节点</button>
+            </div>`;
         }
         const patchesHtml = (m.patches || []).map((p, pi) => {
             const preview = p.type === 'status_bundle'
@@ -615,6 +646,38 @@ function bindOverlayEvents(root) {
         }
         if (btn.id === 'cd-send-btn') {
             handleSendMessage();
+            return;
+        }
+        if (btn.dataset.revertTo !== undefined) {
+            if (isGenerating) {
+                toast('正在生成中，请等待本轮结束后再撤销', 'warning');
+                return;
+            }
+            const mi = Number(btn.dataset.revertTo);
+            const targetMsg = card.chat[mi];
+            if (!targetMsg || targetMsg.role !== 'user') return;
+
+            const restoredText = targetMsg.raw || targetMsg.displayText || '';
+            const hasSnap = !!targetMsg.snapshot;
+            if (hasSnap) {
+                restoreCardCheckpoint(card, targetMsg.snapshot);
+            }
+            card.chat = card.chat.slice(0, mi);
+            activeSkillId = targetMsg.skillId ?? null;
+            saveState();
+            renderAll();
+
+            const inp = document.getElementById('cd-chat-input');
+            if (inp) {
+                const sk = QUICK_SKILLS.find(s => s.id === activeSkillId);
+                inp.placeholder = sk ? sk.placeholder : '输入写卡要求，或点上方快捷技能...';
+                inp.value = restoredText;
+                inp.focus();
+                inp.setSelectionRange(restoredText.length, restoredText.length);
+            }
+            toast(hasSnap
+                ? '已撤销到此节点并恢复当时的世界书/开场白，内容已填入输入框'
+                : '已撤回此条及后续对话，内容已填入输入框', 'info');
             return;
         }
         if (btn.dataset.skill) {

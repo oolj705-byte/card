@@ -165,11 +165,40 @@
     white-space: pre-wrap;
 }
 
+#cd-overlay .cd-msg-user-wrap {
+    align-self: flex-end;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    max-width: 94%;
+}
+
 #cd-overlay .cd-msg-user {
     align-self: flex-end;
+    max-width: 100%;
     background: linear-gradient(135deg, #4f46e5, #6366f1);
     color: #fff;
     border-bottom-right-radius: 4px;
+}
+
+#cd-overlay .cd-revert-btn {
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(30, 41, 59, 0.85);
+    color: #94a3b8;
+    font-size: 11px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+#cd-overlay .cd-revert-btn:active {
+    background: rgba(99, 102, 241, 0.25);
+    color: #e0e7ff;
+    transform: scale(0.96);
 }
 
 #cd-overlay .cd-msg-ai {
