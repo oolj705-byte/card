@@ -240,12 +240,25 @@
 }
 
 #cd-overlay .cd-patch-preview {
-    font-size: 12px;
-    color: #94a3b8;
-    max-height: 84px;
-    overflow: hidden;
+    font-size: 12.5px;
+    color: #cbd5e1;
+    max-height: 240px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     white-space: pre-wrap;
-    line-height: 1.45;
+    word-break: break-word;
+    line-height: 1.55;
+    padding: 8px 10px;
+    background: rgba(2, 6, 23, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 8px;
+}
+
+#cd-overlay .cd-patch-meta {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 400;
 }
 
 /* 快捷技能横向滑动条 */

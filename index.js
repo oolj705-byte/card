@@ -313,15 +313,27 @@ function renderChatPanel() {
             </div>`;
         }
         const patchesHtml = (m.patches || []).map((p, pi) => {
-            const preview = p.type === 'status_bundle'
-                ? (p.ok ? `变量数: ${(p.bundle?.variables || []).length} | 主题: ${p.bundle?.theme || 'modern'}` : `错误: ${p.error}`)
-                : (p.content || '').slice(0, 140) + ((p.content || '').length > 140 ? '...' : '');
+            let fullPreview = '';
+            if (p.type === 'status_bundle') {
+                if (p.ok && p.bundle) {
+                    const varsTxt = (p.bundle.variables || []).map(v => `- ${v.key} (${v.type}): 初始=${v.initial} | ${v.desc || ''}`).join('\n');
+                    fullPreview = `主题: ${p.bundle.theme || 'modern'} | 标签: <${p.bundle.tagName || 'status_panel'}>\n\n【变量列表】\n${varsTxt}\n\n【更新规则】\n${p.bundle.updateRules || ''}\n\n【初始示例】\n${p.bundle.sampleBlock || ''}`;
+                } else {
+                    fullPreview = `错误: ${p.error}\n\n原始内容:\n${p.raw || ''}`;
+                }
+            } else {
+                const loreMeta = p.type === 'lore'
+                    ? `[${p.constant ? '蓝灯常驻' : '绿灯触发'} | 深度 ${p.depth ?? 4} | 关键词: ${(p.keys || []).join(', ') || '无'}]\n\n`
+                    : '';
+                fullPreview = loreMeta + (p.content || '');
+            }
+            const lenBadge = p.content ? ` <span class="cd-patch-meta">(${p.content.length}字·可上下滑动)</span>` : '';
             const actionBtn = (p.type === 'status_bundle' && !p.ok)
                 ? `<button class="cd-btn cd-btn-danger cd-btn-sm" data-fix-json="${mi}:${pi}">让AI修复JSON</button>`
                 : `<button class="cd-btn cd-btn-primary cd-btn-sm" data-apply-patch="${mi}:${pi}">一键入卡</button>`;
             return `<div class="cd-patch-card">
-                <div class="cd-patch-head"><span>${esc(p.label)}</span>${actionBtn}</div>
-                <div class="cd-patch-preview">${esc(preview)}</div>
+                <div class="cd-patch-head"><span>${esc(p.label)}${lenBadge}</span>${actionBtn}</div>
+                <div class="cd-patch-preview">${esc(fullPreview)}</div>
             </div>`;
         }).join('');
 

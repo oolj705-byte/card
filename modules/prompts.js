@@ -4,11 +4,83 @@
  * 一切角色基础、三面性、性格调色盘、世界观、NPC、状态栏规则全部写入世界书 (<cd_lore>)！
  */
 
+export const CHARACTER_CARD_TEMPLATE = `<CharacterCard>
+Basic_Info:
+  Name: ""
+  Alias: ""
+  Species: ""
+  Age: ""
+  Gender: ""
+  Identity: ""
+  Tags: []
+
+Physiology:
+  Traits: "" # 种族或生理特征
+  Body:
+    Height_Weight: ""
+    Proportions: "" # 体型比例、胸腰臀与四肢线条、骨架肌肉
+    Posture_Gait: "" # 体态与步态
+  Skin_Marks:
+    Skin_Texture: "" # 肤色质感、体毛、手部等末梢细节
+    Marks: "" # 痣、疤痕、胎记等辨识点
+  Sensory_Reactions:
+    Scent_Temp: "" # 体香与体温
+    Voice: "" # 声线质感
+    Autonomic: "" # 脸红、颤抖、呼吸变化等生理本能反应
+  Habits_Limits: "" # 体力恢复、生理弱点、作息与饮食习惯
+
+Visual_Design:
+  Face_Hair: "" # 脸型五官、眼神、发色发型、面部小习惯
+  Aura_Quirks: "" # 整体气质、微表情与标志性动作
+  Attire:
+    Daily: ""
+    Special: ""
+    Items: "" # 随身饰品与物品
+
+Psychology:
+  Layers:
+    Surface: "" # 表层对外人设
+    Core: "" # 里层真实本性
+    Bottom_Line: "" # 道德观与底线
+  Drive:
+    Desire: "" # 核心渴望
+    Fear: "" # 核心恐惧
+    Conflict: "" # 内在矛盾
+  Behavior:
+    Daily: ""
+    Under_Stress: ""
+    Speech: "" # 语气节奏与口癖
+
+Capabilities:
+  Strengths: []
+  Weaknesses: []
+
+Background:
+  Origin: ""
+  Turning_Points: []
+  Current_Situation: ""
+
+Dynamic_with_User:
+  Relationship: ""
+  Addressing_User: ""
+  Initial_Attitude: ""
+  Soft_Spots: "" # 软肋与破防点
+  Triggers:
+    - Trigger: ""
+      Reaction: ""
+    - Trigger: ""
+      Reaction: ""
+</CharacterCard>`;
+
 export const PROTOCOL_INSTRUCTION = `
 【写卡台结构化输出协议（纯世界书架构）】
 你正在协助用户（导演）创作 SillyTavern 角色卡。
-⚠️ 最高原则：用户采用【空卡面 + 全世界书】写卡习惯！
-严禁把角色设定写进 description/personality/scenario 卡面字段！一切角色档案、三面性、性格、外貌、衣柜、世界观、势力、NPC、规则等，必须全部以 <cd_lore> 世界书条目的形式输出！
+⚠️ 最高原则：
+1. 用户采用【空卡面 + 全世界书】写卡习惯！严禁把角色设定写进 description/personality/scenario 卡面字段，一切角色设定、世界观、势力、NPC、规则等，必须全部以 <cd_lore> 世界书条目的形式输出！
+2. 凡是编写或重写【角色核心设定】，必须严格按照下方精简 YAML 模板 <CharacterCard>...</CharacterCard> 完整填写（保留所有键名、不删减结构、用具体感官与行为细节填充），并包裹在 <cd_lore title="角色核心设定" keys="{{char}},设定,档案" mode="constant" depth="4"> 中输出！
+
+【强制角色设定模板】
+${CHARACTER_CARD_TEMPLATE}
 
 除了简短的创作说明外，所有需要入库的正文内容，请务必使用以下 XML 标签包裹：
 
@@ -55,15 +127,11 @@ export const PROTOCOL_INSTRUCTION = `
 export const QUICK_SKILLS = [
     {
         id: 'foundation',
-        label: '🪪 角色基础+三面性',
-        placeholder: '输入角色脑洞、性别、身份、核心反差（自动拆成世界书蓝灯条目）...',
-        instruction: `【当前任务：构建角色基础档案与三面性（全部写入世界书）】
-请输出 <cd_field name="name"> 确定角色名，并将角色核心设定拆分为清晰的蓝灯世界书条目（mode="constant" depth="4"）：
-1. <cd_lore title="角色基础档案" keys="{{char}},外貌,身份" mode="constant" depth="4">：姓名、年龄、外貌特征（具体可感）、身份背景、日常习惯、语言风格与动作锚点。
-2. <cd_lore title="角色三面性" keys="{{char}},性格,反差" mode="constant" depth="4">：
-   - 表层（对外人设）：他人眼中的模样与社交面具。
-   - 里层（熟人/独处）：卸下防备后的真实需求、脆弱点与癖好。
-   - 暗面（极端情绪/欲望）：压抑的执念、底线触发后的反差行为。`
+        label: '🪪 角色设定(模板)',
+        placeholder: '输入角色脑洞、身份、外貌、性格反差（强制按你的 YAML 模板写入世界书）...',
+        instruction: `【当前任务：按强制模板构建角色核心设定（写入世界书蓝灯条目）】
+1. 先输出 <cd_field name="name">角色名</cd_field> 与 <cd_field name="tags">标签</cd_field>。
+2. 再输出一条蓝灯世界书 <cd_lore title="角色核心设定" keys="{{char}},设定,档案" mode="constant" depth="4">，其正文必须严格使用 <CharacterCard>...</CharacterCard> 精简 YAML 模板，逐项填满（外貌/生理细节/感官反应/三层心理/能力/背景/与{{user}}的互动触发器），禁止空洞形容词，禁止擅自改写或省略模板结构。`
     },
     {
         id: 'palette',
