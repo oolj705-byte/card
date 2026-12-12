@@ -327,10 +327,22 @@ function renderChatPanel() {
                     : '';
                 fullPreview = loreMeta + (p.content || '');
             }
-            const lenBadge = p.content ? ` <span class="cd-patch-meta">(${p.content.length}字·可上下滑动)</span>` : '';
+            let pureLen = (p.content || '').length;
+            let shortGreeting = false;
+            if (p.type === 'greeting') {
+                pureLen = (p.content || '').replace(/<[a-zA-Z0-9_-]+>[\s\S]*?<\/[a-zA-Z0-9_-]+>/g, '').trim().length;
+                shortGreeting = pureLen < 1000;
+            }
+            const lenBadge = p.content
+                ? (shortGreeting
+                    ? ` <span class="cd-patch-meta" style="color:#fca5a5;">(仅${pureLen}字·不足1000字)</span>`
+                    : ` <span class="cd-patch-meta">(${pureLen}字·可上下滑动)</span>`)
+                : '';
             const actionBtn = (p.type === 'status_bundle' && !p.ok)
                 ? `<button class="cd-btn cd-btn-danger cd-btn-sm" data-fix-json="${mi}:${pi}">让AI修复JSON</button>`
-                : `<button class="cd-btn cd-btn-primary cd-btn-sm" data-apply-patch="${mi}:${pi}">一键入卡</button>`;
+                : (shortGreeting
+                    ? `<div class="cd-row" style="gap:4px;"><button class="cd-btn cd-btn-danger cd-btn-sm" data-expand-greeting="${mi}:${pi}">扩写至1000字+</button><button class="cd-btn cd-btn-primary cd-btn-sm" data-apply-patch="${mi}:${pi}">仍要入卡</button></div>`
+                    : `<button class="cd-btn cd-btn-primary cd-btn-sm" data-apply-patch="${mi}:${pi}">一键入卡</button>`);
             return `<div class="cd-patch-card">
                 <div class="cd-patch-head"><span>${esc(p.label)}${lenBadge}</span>${actionBtn}</div>
                 <div class="cd-patch-preview">${esc(fullPreview)}</div>
@@ -730,6 +742,16 @@ function bindOverlayEvents(root) {
             if (patch) {
                 activeSkillId = 'statusbar';
                 handleSendMessage(`刚才输出的 <cd_status_bundle> JSON 解析报错：${patch.error}。请严格重新输出一个合法的 <cd_status_bundle> JSON。`);
+            }
+            return;
+        }
+        if (btn.dataset.expandGreeting) {
+            const [mi, pi] = btn.dataset.expandGreeting.split(':').map(Number);
+            const patch = card.chat[mi]?.patches?.[pi];
+            if (patch) {
+                const pureLen = (patch.content || '').replace(/<[a-zA-Z0-9_-]+>[\s\S]*?<\/[a-zA-Z0-9_-]+>/g, '').trim().length;
+                activeSkillId = 'greeting';
+                handleSendMessage(`刚才写的开场白正文只有 ${pureLen} 字，未达到【不少于 1000 字】的硬性要求。请在保留原有剧情与氛围的基础上大幅扩充环境感官、角色神态微动作、心理活动与对话细节，重新输出一条【不少于 1100 字】的完整 <cd_greeting mode="${patch.mode || 'first'}">！`);
             }
             return;
         }
